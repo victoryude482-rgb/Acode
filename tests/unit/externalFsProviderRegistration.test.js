@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import fsOperation, { hasProvider } from "fileSystem";
 import { expect, it } from "vitest";
 
