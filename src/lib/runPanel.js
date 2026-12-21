@@ -39,7 +39,7 @@ function saveSettings() {
 		JSON.stringify({
 			...previous,
 			command: commandInput.value.trim(),
-			customCommand: true,
+			customCommand: commandInput.dataset.custom === "true",
 			workingDirectory: cwdInput.value.trim(),
 		}),
 	);
