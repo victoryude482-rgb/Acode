@@ -250,7 +250,9 @@ function createSession() {
 			await this.stop();
 			const stageForRun = activeStage;
 			setStatus("Starting…");
-			id = await Executor.start(command, (type, data) => {
+			id = await Executor.start(
+				command,
+				(type, data) => {
 				if (type === "exit") {
 					setStatus(data === "0" ? "Finished" : `Exited (${data})`);
 					id = null;
@@ -259,15 +261,23 @@ function createSession() {
 							.then(() => externalFs.discardTerminalStage(stageForRun.id))
 							.then(() => {
 								if (activeStage?.id === stageForRun.id) activeStage = null;
-								appendOutput("stdout", "\\nSAF project changes synchronized.\\n");
+								appendOutput(
+								"stdout",
+								"\\nSAF project changes synchronized.\\n",
+							);
 							})
 							.catch((error) => {
-								appendOutput("stderr", `\\n[Sync] ${error?.message || error}\\n`);
+								appendOutput(
+									"stderr",
+									`\\n[Sync] ${error?.message || error}\\n`,
+								);
 								setStatus("Sync failed");
 							});
 					}
 				} else appendOutput(type, data);
-			}, options.alpine);
+			},
+				options.alpine,
+			);
 			setStatus("Running");
 		},
 		async stop() {
@@ -306,7 +316,8 @@ async function syncStage({ discard = false } = {}) {
 export function showRunPanel() {
 	mountPanel();
 	const file = editorManager?.activeFile;
-	if (!file || file.type !== "editor") throw new Error("Select a source file first.");
+	if (!file || file.type !== "editor")
+		throw new Error("Select a source file first.");
 	const project = projectFor(file);
 	currentProjectKey = project.key;
 	const saved = loadSettings(project.key);
@@ -318,7 +329,8 @@ export function showRunPanel() {
 	if (!commandInput.value && file.uri) {
 		resolveTerminalPath(file.uri)
 			.then((path) => {
-				if (!commandInput.value) commandInput.value = getSuggestedRunCommand(path) || "";
+				if (!commandInput.value)
+					commandInput.value = getSuggestedRunCommand(path) || "";
 			})
 			.catch(() => {});
 	}
