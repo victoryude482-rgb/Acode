@@ -20,8 +20,10 @@ function getSafTreeRoot(uri) {
 	try {
 		const parsed = new URL(uri);
 		if (parsed.protocol !== "content:") return null;
-		const match = parsed.pathname.match(/\\/tree\\/([^/]+)/);
-		return match ? `${parsed.protocol}//${parsed.host}/tree/${match[1]}` : null;
+		const marker = "/tree/";
+		const markerIndex = parsed.pathname.indexOf(marker);
+		const treeId = markerIndex >= 0 ? parsed.pathname.slice(markerIndex + marker.length).split("/")[0] : null;
+		return treeId ? `${parsed.protocol}//${parsed.host}/tree/${treeId}` : null;
 	} catch (_) {
 		return null;
 	}
