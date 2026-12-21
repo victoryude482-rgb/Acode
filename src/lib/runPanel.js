@@ -138,7 +138,8 @@ async function resolveTarget(file, project) {
 
 async function runActiveFile() {
 	const manager = editorManager;
-	activeStage = null;
+	if (activeSession) await activeSession.stop();
+	if (activeStage) await syncStage({ discard: true });
 	const file = manager?.activeFile;
 	if (!file || file.type !== "editor" || !file.uri) {
 		throw new Error("Open a saved source file before running it.");
@@ -178,11 +179,17 @@ function createSession() {
 				if (type === "exit") {
 					setStatus(data === "0" ? "Finished" : `Exited (${data})`);
 					id = null;
-					if (activeStage) {
-						syncStage({ discard: true }).catch((error) => {
-							appendOutput("stderr", `\\n[Sync] ${error?.message || error}\\n`);
-							setStatus("Sync failed");
-						});
+					if (stageForRun) {
+						externalFs.syncTerminalStage(stageForRun.id)
+							.then(() => externalFs.discardTerminalStage(stageForRun.id))
+							.then(() => {
+								if (activeStage?.id === stageForRun.id) activeStage = null;
+								appendOutput("stdout", "\\nSAF project changes synchronized.\\n");
+							})
+							.catch((error) => {
+								appendOutput("stderr", `\\n[Sync] ${error?.message || error}\\n`);
+								setStatus("Sync failed");
+							});
 					}
 				} else appendOutput(type, data);
 			}, options.alpine);
