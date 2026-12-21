@@ -81,6 +81,7 @@ function createPanel() {
 	status = panel.querySelector(".acode-run-status");
 	commandInput = panel.querySelector(".acode-run-command-input");
 	commandInput.addEventListener("input", () => { commandInput.dataset.custom = "true"; });
+	cwdInput?.addEventListener?.("input", () => { cwdInput.dataset.changed = "true"; });
 	cwdInput = panel.querySelector(".acode-run-cwd-input");
 	panel.addEventListener("click", async (event) => {
 		const action = event.target.closest("[data-run]")?.dataset.run;
@@ -156,14 +157,14 @@ async function runActiveFile() {
 	currentWorkingDirectory = target.cwd;
 	const suggested = getSuggestedRunCommand(target.filePath);
 	const command = (settings.customCommand ? settings.command : commandInput.value.trim() && commandInput.dataset.custom === "true" ? commandInput.value : suggested || "").trim();
-	const cwd = (settings.workingDirectory || cwdInput.value || target.cwd).trim();
+	const cwd = (cwdInput.value || settings.workingDirectory || target.cwd).trim();
 	cwdInput.value = cwd;
 	if (!command) {
 		commandInput.value = "";
 		throw new Error("No automatic command is available for this file. Enter a command and save it.");
 	}
 	commandInput.value = command;
-	if (settings.customCommand || commandInput.dataset.custom === "true") saveSettings();
+	if (settings.customCommand || commandInput.dataset.custom === "true" || cwdInput.dataset.changed === "true") saveSettings();
 
 	const fullCommand = `cd ${quoteRunShellArgument(cwd)} && ${command}`;
 	lastCommand = fullCommand;
@@ -224,8 +225,13 @@ async function syncStage({ discard = false } = {}) {
 		appendOutput("stdout", "\nNo staged SAF workspace needs syncing.\n");
 		return;
 	}
-	await externalFs.syncTerminalStage(activeStage.id);
+	const stage = activeStage;
+	await externalFs.syncTerminalStage(stage.id);
 	appendOutput("stdout", "\nSAF project changes synchronized.\n");
+	if (discard) {
+		await externalFs.discardTerminalStage(stage.id);
+		if (activeStage?.id === stage.id) activeStage = null;
+	}
 }
 
 export function showRunPanel() {
@@ -238,6 +244,7 @@ export function showRunPanel() {
 	commandInput.value = saved.customCommand ? saved.command || "" : "";
 	commandInput.dataset.custom = saved.customCommand ? "true" : "false";
 	cwdInput.value = saved.workingDirectory || "";
+	cwdInput.dataset.changed = "false";
 	setStatus("Ready");
 	if (!commandInput.value && file.uri) {
 		resolveTerminalPath(file.uri)
