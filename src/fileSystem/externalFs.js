@@ -1,4 +1,3 @@
-import { decode, encode, getEncodingName } from "utils/encodings";
 import Url from "utils/Url";
 
 const externalFs = {
@@ -220,6 +219,7 @@ function createFs(url) {
 		},
 		async readFile(encoding) {
 			if (encoding) {
+				const { getEncodingName } = await import("utils/encodings");
 				const isJson = encoding === "json";
 				const charset = getEncodingName(isJson ? "utf-8" : encoding);
 				const text = await externalFs.readAsText(url, charset);
@@ -232,6 +232,7 @@ function createFs(url) {
 		},
 		async writeFile(content, encoding) {
 			if (typeof content === "string" && encoding) {
+				const { getEncodingName } = await import("utils/encodings");
 				const charset = getEncodingName(
 					encoding === "json" ? "utf-8" : encoding,
 				);
