@@ -1,6 +1,4 @@
-import loader from "dialogs/loader";
 import { decode, encode, getEncodingName } from "utils/encodings";
-import helpers from "utils/helpers";
 import Url from "utils/Url";
 
 const externalFs = {
@@ -83,7 +81,10 @@ const externalFs = {
 		});
 	},
 
-	getStorageAccessPermission(uuid, name) {
+	async getStorageAccessPermission(uuid, name) {
+		// Load the UI helper only when requested. A static import creates a
+		// cycle: fileSystem -> externalFs -> loader -> settings -> fileSystem.
+		const { default: loader } = await import("dialogs/loader");
 		return new Promise((resolve, reject) => {
 			setTimeout(() => {
 				loader.destroy();
@@ -129,6 +130,8 @@ const externalFs = {
 	},
 
 	async stats(uri) {
+		// helpers imports fileSystem, so defer it to avoid an initialization cycle.
+		const { default: helpers } = await import("utils/helpers");
 		const storageList = helpers.parseJSON(localStorage.getItem("storageList"));
 
 		if (Array.isArray(storageList)) {
