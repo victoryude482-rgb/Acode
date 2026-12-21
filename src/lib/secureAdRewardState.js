@@ -5,7 +5,7 @@ function execSystem(action, args = []) {
 			return;
 		}
 
-		Bridge.exec(resolve, reject, "System", action, args);
+		window.Bridge.exec(resolve, reject, "System", action, args);
 	});
 }
 
