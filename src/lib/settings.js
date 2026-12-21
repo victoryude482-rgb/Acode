@@ -281,9 +281,13 @@ class Settings {
 			// Replace the last default/custom slot with Run so the action fits
 			// the existing two-row toolbar without increasing its capacity.
 			let addedRunAction = false;
-			if (Array.isArray(settings.quicktoolsItems) && !settings.quicktoolsItems.includes(34)) {
+			if (
+				Array.isArray(settings.quicktoolsItems) &&
+				!settings.quicktoolsItems.includes(34)
+			) {
 				settings.quicktoolsItems = [...settings.quicktoolsItems];
-				if (settings.quicktoolsItems.length >= 32) settings.quicktoolsItems[31] = 34;
+				if (settings.quicktoolsItems.length >= 32)
+					settings.quicktoolsItems[31] = 34;
 				else settings.quicktoolsItems.push(34);
 				addedRunAction = true;
 			}
