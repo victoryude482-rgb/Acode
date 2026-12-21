@@ -1,7 +1,11 @@
 import Executor from "native/terminal/Executor";
 import externalFs from "fileSystem/externalFs";
 import openFolder from "lib/openFolder";
-import { resolveTerminalPath, getSuggestedRunCommand, quoteRunShellArgument } from "./runTarget";
+import {
+	resolveTerminalPath,
+	getSuggestedRunCommand,
+	quoteRunShellArgument,
+} from "./runTarget";
 
 let panel;
 let output;
@@ -22,7 +26,10 @@ function getSafTreeRoot(uri) {
 		if (parsed.protocol !== "content:") return null;
 		const marker = "/tree/";
 		const markerIndex = parsed.pathname.indexOf(marker);
-		const treeId = markerIndex >= 0 ? parsed.pathname.slice(markerIndex + marker.length).split("/")[0] : null;
+		const treeId =
+			markerIndex >= 0
+				? parsed.pathname.slice(markerIndex + marker.length).split("/")[0]
+				: null;
 		return treeId ? `${parsed.protocol}//${parsed.host}/tree/${treeId}` : null;
 	} catch (_) {
 		return null;
@@ -93,10 +100,13 @@ function createPanel() {
 	output = panel.querySelector(".acode-run-output");
 	status = panel.querySelector(".acode-run-status");
 	commandInput = panel.querySelector(".acode-run-command-input");
-	commandInput.addEventListener("input", () => { commandInput.dataset.custom = "true"; });
-	cwdInput?.addEventListener?.("input", () => { cwdInput.dataset.changed = "true"; });
+	commandInput.addEventListener("input", () => {
+		commandInput.dataset.custom = "true";
+	});
 	cwdInput = panel.querySelector(".acode-run-cwd-input");
-	cwdInput.addEventListener("input", () => { cwdInput.dataset.changed = "true"; });
+	cwdInput.addEventListener("input", () => {
+		cwdInput.dataset.changed = "true";
+	});
 	panel.addEventListener("click", async (event) => {
 		const action = event.target.closest("[data-run]")?.dataset.run;
 		if (!action) return;
@@ -131,7 +141,8 @@ function createPanel() {
 function mountPanel() {
 	const manager = editorManager;
 	const pane = manager?.activePane;
-	if (!pane?.content) throw new Error("The active editor pane is not available.");
+	if (!pane?.content)
+		throw new Error("The active editor pane is not available.");
 	const target = createPanel();
 	if (target.parentElement !== pane.content) pane.content.append(target);
 	target.hidden = false;
@@ -145,10 +156,20 @@ async function resolveTarget(file, project) {
 			: directFilePath.slice(0, directFilePath.lastIndexOf("/")) || "/";
 		return { filePath: directFilePath, cwd, staged: false };
 	} catch (error) {
-		if (error?.code !== "RUN_PATH_NOT_DIRECTLY_ACCESSIBLE" || !file.uri.startsWith("content:")) throw error;
-		const staged = await externalFs.stageTerminalWorkspace(project.rootUri || file.uri, file.uri);
+		if (
+			error?.code !== "RUN_PATH_NOT_DIRECTLY_ACCESSIBLE" ||
+			!file.uri.startsWith("content:")
+		)
+			throw error;
+		const staged = await externalFs.stageTerminalWorkspace(
+			project.rootUri || file.uri,
+			file.uri,
+		);
 		activeStage = staged;
-		appendOutput("stdout", "[Run] SAF project staged into terminal-visible storage. Changes will be synchronized back when the process exits or when you tap Sync files.\\n");
+		appendOutput(
+			"stdout",
+			"[Run] SAF project staged into terminal-visible storage. Changes will be synchronized back when the process exits or when you tap Sync files.\\n",
+		);
 		return { filePath: staged.filePath, cwd: staged.rootPath, staged: true };
 	}
 }
@@ -159,12 +180,14 @@ async function getProjectCommand(rootPath) {
 			`cd ${quoteRunShellArgument(rootPath)} && cat package.json 2>/dev/null || true`,
 			true,
 		);
-		if (typeof manifest !== "string" || !manifest.trim().startsWith("{")) return null;
+		if (typeof manifest !== "string" || !manifest.trim().startsWith("{"))
+			return null;
 		const packageJson = JSON.parse(manifest);
 		const scripts = packageJson.scripts || {};
 		if (scripts.dev) return "npm run dev";
 		if (scripts.start) return "npm start";
-		if (packageJson.main) return `node ${quoteRunShellArgument(packageJson.main)}`;
+		if (packageJson.main)
+			return `node ${quoteRunShellArgument(packageJson.main)}`;
 		return null;
 	} catch (_) {
 		return null;
@@ -190,16 +213,29 @@ async function runActiveFile() {
 	const suggested = getSuggestedRunCommand(target.filePath);
 	const projectCommand = await getProjectCommand(target.cwd);
 	const automaticCommand = projectCommand || suggested;
-	const command = (settings.customCommand ? settings.command : commandInput.value.trim() && commandInput.dataset.custom === "true" ? commandInput.value : automaticCommand || "").trim();
+	const command = (
+		settings.customCommand
+			? settings.command
+			: commandInput.value.trim() && commandInput.dataset.custom === "true"
+				? commandInput.value
+				: automaticCommand || ""
+	).trim();
 	let cwd = (cwdInput.value || settings.workingDirectory || target.cwd).trim();
 	if (target.staged && cwd.includes("/.acode-runner/")) cwd = target.cwd;
 	cwdInput.value = cwd;
 	if (!command) {
 		commandInput.value = "";
-		throw new Error("No automatic command is available for this file. Enter a command and save it.");
+		throw new Error(
+			"No automatic command is available for this file. Enter a command and save it.",
+		);
 	}
 	commandInput.value = command;
-	if (settings.customCommand || commandInput.dataset.custom === "true" || cwdInput.dataset.changed === "true") saveSettings();
+	if (
+		settings.customCommand ||
+		commandInput.dataset.custom === "true" ||
+		cwdInput.dataset.changed === "true"
+	)
+		saveSettings();
 
 	const fullCommand = `cd ${quoteRunShellArgument(cwd)} && ${command}`;
 	lastCommand = fullCommand;
