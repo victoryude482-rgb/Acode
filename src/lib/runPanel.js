@@ -171,7 +171,8 @@ async function runActiveFile() {
 	currentWorkingDirectory = target.cwd;
 	const suggested = getSuggestedRunCommand(target.filePath);
 	const command = (settings.customCommand ? settings.command : commandInput.value.trim() && commandInput.dataset.custom === "true" ? commandInput.value : suggested || "").trim();
-	const cwd = (cwdInput.value || settings.workingDirectory || target.cwd).trim();
+	let cwd = (cwdInput.value || settings.workingDirectory || target.cwd).trim();
+	if (target.staged && cwd.includes("/.acode-runner/")) cwd = target.cwd;
 	cwdInput.value = cwd;
 	if (!command) {
 		commandInput.value = "";
