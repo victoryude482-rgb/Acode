@@ -15,7 +15,6 @@ let status;
 let activeSession = null;
 let activeStage = null;
 let currentProjectKey = null;
-let currentWorkingDirectory = null;
 let lastCommand = null;
 
 const SETTINGS_PREFIX = "acode.editorRun.project.";
@@ -168,7 +167,7 @@ async function resolveTarget(file, project) {
 		activeStage = staged;
 		appendOutput(
 			"stdout",
-			"[Run] SAF project staged into terminal-visible storage. Changes will be synchronized back when the process exits or when you tap Sync files.\\n",
+			"[Run] SAF project staged into terminal-visible storage. Changes will be synchronized back when the process exits or when you tap Sync files.\n",
 		);
 		return { filePath: staged.filePath, cwd: staged.rootPath, staged: true };
 	}
@@ -209,7 +208,6 @@ async function runActiveFile() {
 	currentProjectKey = project.key;
 	const settings = loadSettings(project.key);
 	const target = await resolveTarget(file, project);
-	currentWorkingDirectory = target.cwd;
 	const suggested = getSuggestedRunCommand(target.filePath);
 	const projectCommand = await getProjectCommand(target.cwd);
 	const automaticCommand = projectCommand || suggested;
@@ -251,9 +249,9 @@ function createSession() {
 			const stageForRun = activeStage;
 			setStatus("Starting…");
 			id = await Executor.start(
-				command,
-				(type, data) => {
-				if (type === "exit") {
+					command,
+					(type, data) => {
+					if (type === "exit") {
 					setStatus(data === "0" ? "Finished" : `Exited (${data})`);
 					id = null;
 					if (stageForRun) {
@@ -263,18 +261,18 @@ function createSession() {
 								if (activeStage?.id === stageForRun.id) activeStage = null;
 								appendOutput(
 								"stdout",
-								"\\nSAF project changes synchronized.\\n",
+								"\nSAF project changes synchronized.\n",
 							);
 							})
 							.catch((error) => {
 								appendOutput(
 									"stderr",
-									`\\n[Sync] ${error?.message || error}\\n`,
+									`\n[Sync] ${error?.message || error}\n`,
 								);
 								setStatus("Sync failed");
 							});
 					}
-				} else appendOutput(type, data);
+					} else appendOutput(type, data);
 			},
 				options.alpine,
 			);
