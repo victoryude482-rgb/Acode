@@ -278,8 +278,16 @@ class Settings {
 				}
 			});
 
+			// Preserve the user's toolbar while adding the Run action on upgrade.
+			if (Array.isArray(settings.quicktoolsItems) && !settings.quicktoolsItems.includes(34)) {
+				settings.quicktoolsItems = [...settings.quicktoolsItems, 34];
+			}
+
 			this.value = structuredClone(settings);
 			this.#oldSettings = structuredClone(settings);
+			if (Array.isArray(settings.quicktoolsItems) && settings.quicktoolsItems.includes(34)) {
+				await this.#save();
+			}
 			try {
 				themes.update(ThemeBuilder.fromJSON(this.value.customTheme));
 			} catch (error) {
