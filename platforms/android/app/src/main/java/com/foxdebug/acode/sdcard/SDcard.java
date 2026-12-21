@@ -1247,10 +1247,10 @@ public class SDcard extends Service {
 
   private boolean shouldSkipTerminalStageEntry(String name) {
     String lower = name.toLowerCase(java.util.Locale.ROOT);
-    return lower.equals(".git") || lower.equals("node_modules") || lower.equals("vendor") ||
-      lower.equals(".gradle") || lower.equals("build") || lower.equals("dist") ||
-      lower.equals("target") || lower.equals("out") || lower.equals("coverage") ||
-      lower.equals("__pycache__") || lower.equals(".venv") || lower.equals("venv");
+    return lower.equals(".git") || lower.equals(".gradle") || lower.equals("build") ||
+      lower.equals("dist") || lower.equals("target") || lower.equals("out") ||
+      lower.equals("coverage") || lower.equals("__pycache__") ||
+      lower.equals(".pytest_cache") || lower.equals(".cache") || lower.equals(".next");
   }
 
   private void copyDocumentTreeToFile(DocumentFile source, File target) throws IOException {
