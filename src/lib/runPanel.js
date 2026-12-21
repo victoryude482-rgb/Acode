@@ -145,7 +145,7 @@ async function resolveTarget(file, project) {
 			: directFilePath.slice(0, directFilePath.lastIndexOf("/")) || "/";
 		return { filePath: directFilePath, cwd, staged: false };
 	} catch (error) {
-		if (error?.code !== "RUN_PATH_NOT_DIRECTLY_ACCESSIBLE" || !project.rootUri) throw error;
+		if (error?.code !== "RUN_PATH_NOT_DIRECTLY_ACCESSIBLE" || !file.uri.startsWith("content:")) throw error;
 		const staged = await externalFs.stageTerminalWorkspace(project.rootUri || file.uri, file.uri);
 		activeStage = staged;
 		appendOutput("stdout", "[Run] SAF project staged into terminal-visible storage. Changes will be synchronized back when the process exits or when you tap Sync files.\\n");
