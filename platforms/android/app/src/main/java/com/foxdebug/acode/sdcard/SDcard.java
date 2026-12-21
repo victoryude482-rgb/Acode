@@ -139,6 +139,9 @@ public class SDcard extends Service {
       case "get path":
         getPath(formatUri(arg1), arg2, callback);
         break;
+      case "get terminal path":
+        getTerminalPath(formatUri(arg1), callback);
+        break;
       case "exists":
         exists(formatUri(arg1), callback);
         break;
@@ -1114,6 +1117,66 @@ public class SDcard extends Service {
       }
     } catch (Exception e) {
       callback.error(e.getMessage());
+    }
+  }
+
+  /**
+   * Resolve an external-storage SAF document to its real shared filesystem path.
+   * Only Android's external-storage provider is supported. Other providers do
+   * not promise that a content URI maps to a path visible to the terminal.
+   */
+  private void getTerminalPath(String uriString, Callback callback) {
+    try {
+      Uri uri = Uri.parse(uriString);
+      if (!"com.android.externalstorage.documents".equals(uri.getAuthority())) {
+        throw new IOException("This document provider does not expose a terminal filesystem path.");
+      }
+
+      String documentId;
+      if (DocumentsContract.isDocumentUri(context, uri)) {
+        documentId = DocumentsContract.getDocumentId(uri);
+      } else if (DocumentsContract.isTreeUri(uri)) {
+        documentId = DocumentsContract.getTreeDocumentId(uri);
+      } else {
+        throw new IOException("Unsupported external-storage document URI.");
+      }
+
+      String[] parts = documentId.split(":", 2);
+      if (parts.length != 2) {
+        throw new IOException("Invalid external-storage document identifier.");
+      }
+
+      String volumeId = parts[0];
+      File volumeRoot = null;
+      if ("primary".equalsIgnoreCase(volumeId)) {
+        volumeRoot = Environment.getExternalStorageDirectory();
+      } else if (SDK_INT >= 30) {
+        for (StorageVolume volume : storageManager.getStorageVolumes()) {
+          if (volumeId.equalsIgnoreCase(volume.getUuid())) {
+            volumeRoot = volume.getDirectory();
+            break;
+          }
+        }
+      }
+
+      if (volumeRoot == null) {
+        throw new IOException("This storage volume cannot be mapped to a terminal path on this Android version.");
+      }
+
+      File canonicalRoot = volumeRoot.getCanonicalFile();
+      File target = new File(canonicalRoot, parts[1]).getCanonicalFile();
+      String rootPath = canonicalRoot.getPath();
+      if (!target.equals(canonicalRoot) &&
+          !target.getPath().startsWith(rootPath + File.separator)) {
+        throw new IOException("The document path escapes its selected storage volume.");
+      }
+      if (!target.exists() || !target.canRead()) {
+        throw new IOException("The selected document is not readable by the terminal.");
+      }
+
+      callback.success(target.getAbsolutePath());
+    } catch (Exception e) {
+      callback.error(e.getMessage() == null ? e.toString() : e.getMessage());
     }
   }
 
