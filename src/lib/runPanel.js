@@ -39,6 +39,7 @@ function saveSettings() {
 		JSON.stringify({
 			...previous,
 			command: commandInput.value.trim(),
+			customCommand: true,
 			workingDirectory: cwdInput.value.trim(),
 		}),
 	);
@@ -79,6 +80,7 @@ function createPanel() {
 	output = panel.querySelector(".acode-run-output");
 	status = panel.querySelector(".acode-run-status");
 	commandInput = panel.querySelector(".acode-run-command-input");
+	commandInput.addEventListener("input", () => { commandInput.dataset.custom = "true"; });
 	cwdInput = panel.querySelector(".acode-run-cwd-input");
 	panel.addEventListener("click", async (event) => {
 		const action = event.target.closest("[data-run]")?.dataset.run;
@@ -153,15 +155,15 @@ async function runActiveFile() {
 	const target = await resolveTarget(file, project);
 	currentWorkingDirectory = target.cwd;
 	const suggested = getSuggestedRunCommand(target.filePath);
-	const command = (settings.command || commandInput.value || suggested || "").trim();
+	const command = (settings.customCommand ? settings.command : commandInput.value.trim() && commandInput.dataset.custom === "true" ? commandInput.value : suggested || "").trim();
 	const cwd = (settings.workingDirectory || cwdInput.value || target.cwd).trim();
 	cwdInput.value = cwd;
 	if (!command) {
 		commandInput.value = "";
 		throw new Error("No automatic command is available for this file. Enter a command and save it.");
 	}
-	commandInput.value = settings.command || command;
-	saveSettings();
+	commandInput.value = command;
+	if (settings.customCommand || commandInput.dataset.custom === "true") saveSettings();
 
 	const fullCommand = `cd ${quoteRunShellArgument(cwd)} && ${command}`;
 	lastCommand = fullCommand;
@@ -174,6 +176,7 @@ function createSession() {
 	return {
 		async run(command, options) {
 			await this.stop();
+			const stageForRun = activeStage;
 			setStatus("Starting…");
 			id = await Executor.start(command, (type, data) => {
 				if (type === "exit") {
@@ -232,7 +235,8 @@ export function showRunPanel() {
 	const project = projectFor(file);
 	currentProjectKey = project.key;
 	const saved = loadSettings(project.key);
-	commandInput.value = saved.command || "";
+	commandInput.value = saved.customCommand ? saved.command || "" : "";
+	commandInput.dataset.custom = saved.customCommand ? "true" : "false";
 	cwdInput.value = saved.workingDirectory || "";
 	setStatus("Ready");
 	if (!commandInput.value && file.uri) {
