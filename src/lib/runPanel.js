@@ -1,10 +1,10 @@
-import Executor from "native/terminal/Executor";
 import externalFs from "fileSystem/externalFs";
 import openFolder from "lib/openFolder";
+import Executor from "native/terminal/Executor";
 import {
-	resolveTerminalPath,
 	getSuggestedRunCommand,
 	quoteRunShellArgument,
+	resolveTerminalPath,
 } from "./runTarget";
 
 let panel;
