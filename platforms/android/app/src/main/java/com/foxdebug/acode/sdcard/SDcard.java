@@ -61,6 +61,16 @@ public class SDcard extends Service {
   private Callback activityResultCallback;
   private HashMap<String, MyFileObserver> fileObservers = new HashMap();
   private WorkspaceIndex workspaceIndex;
+  private final HashMap<String, TerminalStage> terminalStages = new HashMap<>();
+
+  private static class TerminalStage {
+    final DocumentFile sourceRoot;
+    final File stagedRoot;
+    TerminalStage(DocumentFile sourceRoot, File stagedRoot) {
+      this.sourceRoot = sourceRoot;
+      this.stagedRoot = stagedRoot;
+    }
+  }
 
   public void initialize(BridgeContext bridgeContext) {
     super.initialize(bridgeContext);
@@ -141,6 +151,15 @@ public class SDcard extends Service {
         break;
       case "get terminal path":
         getTerminalPath(formatUri(arg1), callback);
+        break;
+      case "stage terminal workspace":
+        stageTerminalWorkspace(formatUri(arg1), formatUri(arg2), callback);
+        break;
+      case "sync terminal workspace":
+        syncTerminalWorkspace(arg1, callback);
+        break;
+      case "discard terminal workspace":
+        discardTerminalWorkspace(arg1, callback);
         break;
       case "exists":
         exists(formatUri(arg1), callback);
@@ -1178,6 +1197,118 @@ public class SDcard extends Service {
     } catch (Exception e) {
       callback.error(e.getMessage() == null ? e.toString() : e.getMessage());
     }
+  }
+
+  /**
+   * Copy a SAF project into app-owned external storage, which is visible to
+   * the PRoot terminal through its /storage bind. Keep the source tree handle
+   * so successful runs can explicitly synchronize files back.
+   */
+  private void stageTerminalWorkspace(String rootUri, String fileUri, Callback callback) {
+    try {
+      Uri root = Uri.parse(rootUri);
+      Uri active = Uri.parse(fileUri);
+      if (!DocumentsContract.isTreeUri(root) ||
+          !root.getAuthority().equals(active.getAuthority())) {
+        throw new IOException("The active file and project root must belong to the same SAF tree.");
+      }
+      String rootId = DocumentsContract.getTreeDocumentId(root);
+      String activeId = DocumentsContract.getDocumentId(active);
+      if (!activeId.equals(rootId) && !activeId.startsWith(rootId + "/")) {
+        throw new IOException("The active file is outside the selected project folder.");
+      }
+      String relative = activeId.equals(rootId) ? "" : activeId.substring(rootId.length() + 1);
+      DocumentFile sourceRoot = DocumentFile.fromTreeUri(context, root);
+      if (sourceRoot == null || !sourceRoot.isDirectory()) {
+        throw new IOException("Unable to open the selected SAF project folder.");
+      }
+      String id = java.util.UUID.randomUUID().toString();
+      File base = new File(context.getExternalFilesDir(null), ".acode-runner");
+      File stagedRoot = new File(base, id);
+      if (!stagedRoot.mkdirs() && !stagedRoot.isDirectory()) {
+        throw new IOException("Unable to create the terminal staging directory.");
+      }
+      copyDocumentTreeToFile(sourceRoot, stagedRoot);
+      File activeFile = relative.isEmpty() ? stagedRoot : new File(stagedRoot, relative);
+      if (!activeFile.exists() || !activeFile.isFile()) {
+        deleteRecursively(stagedRoot);
+        throw new IOException("The active file could not be staged.");
+      }
+      terminalStages.put(id, new TerminalStage(sourceRoot, stagedRoot));
+      JSONObject result = new JSONObject();
+      result.put("id", id);
+      result.put("rootPath", stagedRoot.getAbsolutePath());
+      result.put("filePath", activeFile.getAbsolutePath());
+      callback.success(result);
+    } catch (Exception e) {
+      callback.error(e.getMessage() == null ? e.toString() : e.getMessage());
+    }
+  }
+
+  private void copyDocumentTreeToFile(DocumentFile source, File target) throws IOException {
+    if (source.isDirectory()) {
+      if (!target.exists() && !target.mkdirs()) throw new IOException("Unable to create staged folder: " + target);
+      for (DocumentFile child : source.listFiles()) {
+        String name = child.getName();
+        if (name == null || name.contains("/") || name.equals(".") || name.equals("..")) continue;
+        copyDocumentTreeToFile(child, new File(target, name));
+      }
+      return;
+    }
+    InputStream input = contentResolver.openInputStream(source.getUri());
+    if (input == null) throw new IOException("Unable to read SAF file: " + source.getName());
+    try (InputStream in = input; OutputStream out = new java.io.FileOutputStream(target)) {
+      IOUtils.copy(in, out);
+    }
+  }
+
+  private void copyFileToDocumentTree(File source, DocumentFile targetRoot) throws IOException {
+    if (source.isDirectory()) {
+      DocumentFile directory = targetRoot.findFile(source.getName());
+      if (directory == null) directory = targetRoot.createDirectory(source.getName());
+      if (directory == null) throw new IOException("Unable to create SAF folder: " + source.getName());
+      File[] children = source.listFiles();
+      if (children != null) for (File child : children) copyFileToDocumentTree(child, directory);
+      return;
+    }
+    DocumentFile target = targetRoot.findFile(source.getName());
+    if (target == null) target = targetRoot.createFile("application/octet-stream", source.getName());
+    if (target == null) throw new IOException("Unable to create SAF file: " + source.getName());
+    try (InputStream in = new java.io.FileInputStream(source);
+         OutputStream out = contentResolver.openOutputStream(target.getUri(), "wt")) {
+      if (out == null) throw new IOException("Unable to write SAF file: " + source.getName());
+      IOUtils.copy(in, out);
+    }
+  }
+
+  private void syncTerminalWorkspace(String id, Callback callback) {
+    TerminalStage stage = terminalStages.get(id);
+    if (stage == null) {
+      callback.error("The staged workspace is no longer available.");
+      return;
+    }
+    try {
+      File[] children = stage.stagedRoot.listFiles();
+      if (children != null) for (File child : children) copyFileToDocumentTree(child, stage.sourceRoot);
+      callback.success("OK");
+    } catch (Exception e) {
+      callback.error(e.getMessage() == null ? e.toString() : e.getMessage());
+    }
+  }
+
+  private void discardTerminalWorkspace(String id, Callback callback) {
+    TerminalStage stage = terminalStages.remove(id);
+    if (stage != null) deleteRecursively(stage.stagedRoot);
+    callback.success("OK");
+  }
+
+  private void deleteRecursively(File file) {
+    if (file == null || !file.exists()) return;
+    if (file.isDirectory()) {
+      File[] children = file.listFiles();
+      if (children != null) for (File child : children) deleteRecursively(child);
+    }
+    file.delete();
   }
 
   private DocumentFile geRelativeDocumentFile(String uri, String filename) {
