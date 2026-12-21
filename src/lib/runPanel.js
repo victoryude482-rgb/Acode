@@ -100,7 +100,7 @@ function createPanel() {
 	});
 	const style = document.createElement("style");
 	style.textContent = `
-		.acode-run-panel{display:flex;flex-direction:column;min-height:180px;max-height:42vh;background:var(--secondary-color,var(--background-color));border-top:1px solid var(--border-color);color:var(--primary-text-color);font:13px system-ui;overflow:hidden}
+		.acode-run-panel{display:flex;flex:0 0 220px;flex-direction:column;min-height:180px;max-height:42vh;background:var(--secondary-color,var(--background-color));border-top:1px solid var(--border-color);color:var(--primary-text-color);font:13px system-ui;overflow:hidden}
 		.acode-run-panel[hidden]{display:none}
 		.acode-run-toolbar,.acode-run-command{display:flex;align-items:center;gap:8px;padding:8px;flex-wrap:wrap}
 		.acode-run-toolbar strong{margin-right:auto}
