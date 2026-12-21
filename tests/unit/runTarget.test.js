@@ -1,8 +1,14 @@
-import { describe, expect, it } from "vitest";
+import externalFs from "fileSystem/externalFs";
+import { describe, expect, it, vi } from "vitest";
 import {
 	getSuggestedRunCommand,
 	resolveDirectTerminalPath,
+	resolveTerminalPath,
 } from "../../src/lib/runTarget";
+
+vi.mock("fileSystem/externalFs", () => ({
+	default: { getTerminalPath: vi.fn() },
+}));
 
 describe("editor run target", () => {
 	it("resolves a real file URI to the same shared filesystem path", () => {
@@ -21,6 +27,32 @@ describe("editor run target", () => {
 		).toThrowError(
 			expect.objectContaining({ code: "RUN_PATH_NOT_DIRECTLY_ACCESSIBLE" }),
 		);
+	});
+
+	it("resolves supported SAF documents through the native shared-path bridge", async () => {
+		const uri =
+			"content://com.android.externalstorage.documents/tree/primary%3AProjects/document/primary%3AProjects%2Fmain.py";
+		externalFs.getTerminalPath.mockResolvedValue(
+			"/storage/emulated/0/Projects/main.py",
+		);
+
+		await expect(resolveTerminalPath(uri)).resolves.toBe(
+			"/storage/emulated/0/Projects/main.py",
+		);
+		expect(externalFs.getTerminalPath).toHaveBeenCalledWith(uri);
+	});
+
+	it("rejects SAF providers that cannot prove a shared terminal path", async () => {
+		externalFs.getTerminalPath.mockRejectedValue(
+			new Error("Unsupported document provider"),
+		);
+
+		await expect(
+			resolveTerminalPath("content://example.provider/document/123"),
+		).rejects.toMatchObject({
+			code: "RUN_PATH_NOT_DIRECTLY_ACCESSIBLE",
+			message: "Unsupported document provider",
+		});
 	});
 
 	it("suggests a Python command using a safely quoted path", () => {
