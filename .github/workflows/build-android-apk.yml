@@ -7,6 +7,8 @@ on:
     paths:
       - ".github/workflows/build-android-apk.yml"
       - "src/**"
+      - "tests/**"
+      - "vitest.config.js"
       - "platforms/android/**"
       - "dev/**"
       - "package.json"
