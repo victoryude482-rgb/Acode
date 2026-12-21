@@ -65,10 +65,14 @@ public class SDcard extends Service {
 
   private static class TerminalStage {
     final DocumentFile sourceRoot;
+    final DocumentFile sourceFile;
     final File stagedRoot;
-    TerminalStage(DocumentFile sourceRoot, File stagedRoot) {
+    final boolean singleFile;
+    TerminalStage(DocumentFile sourceRoot, DocumentFile sourceFile, File stagedRoot, boolean singleFile) {
       this.sourceRoot = sourceRoot;
+      this.sourceFile = sourceFile;
       this.stagedRoot = stagedRoot;
+      this.singleFile = singleFile;
     }
   }
 
@@ -1208,33 +1212,54 @@ public class SDcard extends Service {
     try {
       Uri root = Uri.parse(rootUri);
       Uri active = Uri.parse(fileUri);
-      if (!DocumentsContract.isTreeUri(root) ||
-          !root.getAuthority().equals(active.getAuthority())) {
-        throw new IOException("The active file and project root must belong to the same SAF tree.");
+      boolean treeMode = DocumentsContract.isTreeUri(root) &&
+        root.getAuthority().equals(active.getAuthority());
+      DocumentFile sourceRoot = null;
+      DocumentFile sourceFile = null;
+      String relative;
+      boolean singleFile = !treeMode;
+
+      if (treeMode) {
+        String rootId = DocumentsContract.getTreeDocumentId(root);
+        String activeId = DocumentsContract.getDocumentId(active);
+        if (!activeId.equals(rootId) && !activeId.startsWith(rootId + "/")) {
+          throw new IOException("The active file is outside the selected project folder.");
+        }
+        relative = activeId.equals(rootId) ? "" : activeId.substring(rootId.length() + 1);
+        sourceRoot = DocumentFile.fromTreeUri(context, root);
+        if (sourceRoot == null || !sourceRoot.isDirectory()) {
+          throw new IOException("Unable to open the selected SAF project folder.");
+        }
+      } else {
+        sourceFile = DocumentFile.fromSingleUri(context, active);
+        if (sourceFile == null || !sourceFile.isFile()) {
+          throw new IOException("Unable to open this SAF document for terminal staging.");
+        }
+        relative = sourceFile.getName();
+        if (relative == null || relative.contains("/") || relative.equals(".") || relative.equals("..")) {
+          throw new IOException("The SAF document has an invalid file name.");
+        }
       }
-      String rootId = DocumentsContract.getTreeDocumentId(root);
-      String activeId = DocumentsContract.getDocumentId(active);
-      if (!activeId.equals(rootId) && !activeId.startsWith(rootId + "/")) {
-        throw new IOException("The active file is outside the selected project folder.");
-      }
-      String relative = activeId.equals(rootId) ? "" : activeId.substring(rootId.length() + 1);
-      DocumentFile sourceRoot = DocumentFile.fromTreeUri(context, root);
-      if (sourceRoot == null || !sourceRoot.isDirectory()) {
-        throw new IOException("Unable to open the selected SAF project folder.");
-      }
+
       String id = java.util.UUID.randomUUID().toString();
       File base = new File(context.getExternalFilesDir(null), ".acode-runner");
       File stagedRoot = new File(base, id);
       if (!stagedRoot.mkdirs() && !stagedRoot.isDirectory()) {
         throw new IOException("Unable to create the terminal staging directory.");
       }
-      copyDocumentTreeToFile(sourceRoot, stagedRoot);
-      File activeFile = relative.isEmpty() ? stagedRoot : new File(stagedRoot, relative);
+      File activeFile;
+      if (treeMode) {
+        copyDocumentTreeToFile(sourceRoot, stagedRoot);
+        activeFile = relative.isEmpty() ? stagedRoot : new File(stagedRoot, relative);
+      } else {
+        activeFile = new File(stagedRoot, relative);
+        copyDocumentTreeToFile(sourceFile, activeFile);
+      }
       if (!activeFile.exists() || !activeFile.isFile()) {
         deleteRecursively(stagedRoot);
         throw new IOException("The active file could not be staged.");
       }
-      terminalStages.put(id, new TerminalStage(sourceRoot, stagedRoot));
+      terminalStages.put(id, new TerminalStage(sourceRoot, sourceFile, stagedRoot, singleFile));
       JSONObject result = new JSONObject();
       result.put("id", id);
       result.put("rootPath", stagedRoot.getAbsolutePath());
@@ -1289,6 +1314,14 @@ public class SDcard extends Service {
     }
   }
 
+  private void copyFileToDocumentFile(File source, DocumentFile target) throws IOException {
+    try (InputStream in = new java.io.FileInputStream(source);
+         OutputStream out = contentResolver.openOutputStream(target.getUri(), "wt")) {
+      if (out == null) throw new IOException("Unable to write SAF document: " + target.getName());
+      IOUtils.copy(in, out);
+    }
+  }
+
   private void syncTerminalWorkspace(String id, Callback callback) {
     TerminalStage stage = terminalStages.get(id);
     if (stage == null) {
@@ -1297,7 +1330,12 @@ public class SDcard extends Service {
     }
     try {
       File[] children = stage.stagedRoot.listFiles();
-      if (children != null) for (File child : children) copyFileToDocumentTree(child, stage.sourceRoot);
+      if (stage.singleFile) {
+        if (children == null || children.length == 0) throw new IOException("The staged document is missing.");
+        copyFileToDocumentFile(children[0], stage.sourceFile);
+      } else if (children != null) {
+        for (File child : children) copyFileToDocumentTree(child, stage.sourceRoot);
+      }
       callback.success("OK");
     } catch (Exception e) {
       callback.error(e.getMessage() == null ? e.toString() : e.getMessage());
