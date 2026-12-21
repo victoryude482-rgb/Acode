@@ -1,5 +1,6 @@
 // The native bundle is initialized before the editor loads.
-const nativeExec = Bridge.exec;
+const bridge = globalThis.Bridge;
+const nativeExec = bridge.exec;
 
 const exec = (resolve, reject, action, args) =>
 	nativeExec(resolve, reject, "Tee", action, args);
@@ -17,10 +18,10 @@ function hardenBridge() {
 		"callbackError",
 		"callbacks",
 	]) {
-		const value = Bridge[prop];
+		const value = bridge[prop];
 		if (value === undefined) continue;
 		try {
-			Object.defineProperty(Bridge, prop, {
+			Object.defineProperty(bridge, prop, {
 				writable: false,
 				configurable: false,
 			});
