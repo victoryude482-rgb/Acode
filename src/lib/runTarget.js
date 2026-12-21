@@ -1,3 +1,5 @@
+import externalFs from "fileSystem/externalFs";
+
 const RUN_COMMANDS = Object.freeze({
 	".py": "python3",
 	".js": "node",
@@ -54,6 +56,42 @@ export function resolveDirectTerminalPath(uri) {
 	}
 
 	return path;
+}
+
+/**
+ * Resolve a file URI to a path the native terminal can actually access.
+ * Android SAF is accepted only when its provider can prove a shared external
+ * storage path; arbitrary content providers are rejected.
+ *
+ * @param {string} uri Editor file URI.
+ * @returns {Promise<string>}
+ */
+export async function resolveTerminalPath(uri) {
+	let parsed;
+	try {
+		parsed = new URL(uri);
+	} catch {
+		throw new TypeError("The active file does not have a valid URI.");
+	}
+
+	if (parsed.protocol === "file:") return resolveDirectTerminalPath(uri);
+	if (parsed.protocol !== "content:") return resolveDirectTerminalPath(uri);
+
+	try {
+		const path = await externalFs.getTerminalPath(uri);
+		if (typeof path !== "string" || !path.startsWith("/") || path.includes("\0")) {
+			throw new Error("Android did not return a usable shared filesystem path.");
+		}
+		return path;
+	} catch (error) {
+		throw Object.assign(
+			new Error(
+				error?.message ||
+					"This document provider does not expose a path shared with the terminal.",
+			),
+			{ code: "RUN_PATH_NOT_DIRECTLY_ACCESSIBLE", cause: error },
+		);
+	}
 }
 
 /**
