@@ -50,7 +50,14 @@ jobs:
           packages: platform-tools
 
       - name: Install Android SDK components
-        run: sdkmanager "platforms;android-37" "build-tools;36.0.0"
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Align CI build with installed Android SDK
+        run: |
+          sed -i \
+            -e "s/compileSdk = 37/compileSdk = 36/" \
+            -e "s/targetSdk = 37/targetSdk = 36/" \
+            platforms/android/app/build.gradle.kts
 
       - name: Install JavaScript dependencies
         run: npm ci --no-audit --no-fund
