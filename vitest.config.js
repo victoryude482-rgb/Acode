@@ -8,6 +8,11 @@ const require = createRequire(import.meta.url);
 const htmlTagJsxLoader = require("./dev/custom-loaders/html-tag-jsx-loader.js");
 const srcDir = fileURLToPath(new URL("./src", import.meta.url));
 
+// Match the AdMob constants injected by Rspack so modules that reference
+// them can also be imported by Vitest.
+const { getAdConfig } = require("./dev/config");
+const testAds = getAdConfig("android", "Debug");
+
 // Acode's app source uses html-tag-js JSX inside ordinary .js files. Rspack
 // handles this with the custom loader in rspack.config.js; Vitest uses Vite,
 // so install the same transform before Vite's import-analysis parser runs.
@@ -51,6 +56,13 @@ const srcAliases = fs
   }));
 
 export default defineConfig({
+  define: {
+    ADMOB_APP_ID: JSON.stringify(testAds.appId),
+    ADMOB_BANNER_ID: JSON.stringify(testAds.banner),
+    ADMOB_INTERSTITIAL_ID: JSON.stringify(testAds.interstitial),
+    ADMOB_REWARDED_ID: JSON.stringify(testAds.rewarded),
+    ADMOB_APP_OPEN_ID: JSON.stringify(testAds.appOpen),
+  },
   plugins: [acodeHtmlTagJsx()],
   resolve: {
     alias: srcAliases,
