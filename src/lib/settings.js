@@ -200,7 +200,7 @@ class Settings {
 			touchMoveThreshold: Math.round((1 / devicePixelRatio) * 10) / 20,
 			quicktoolsItems: [
 				2, 1, 5, 3, 4, 18, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0, 33, 21, 20,
-				16, 19, 17, 23, 24, 25, 26, 27, 28, 29, 30, 34,
+				16, 19, 17, 23, 24, 25, 26, 27, 28, 29, 30, 49,
 			],
 			excludeFolders: this.#excludeFolders,
 			useFileOperationExclusions: true,
@@ -283,12 +283,12 @@ class Settings {
 			let addedRunAction = false;
 			if (
 				Array.isArray(settings.quicktoolsItems) &&
-				!settings.quicktoolsItems.includes(34)
+				!settings.quicktoolsItems.includes(49)
 			) {
 				settings.quicktoolsItems = [...settings.quicktoolsItems];
 				if (settings.quicktoolsItems.length >= 32)
-					settings.quicktoolsItems[31] = 34;
-				else settings.quicktoolsItems.push(34);
+					settings.quicktoolsItems[31] = 49;
+				else settings.quicktoolsItems.push(49);
 				addedRunAction = true;
 			}
 
