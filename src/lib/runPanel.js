@@ -153,6 +153,24 @@ async function resolveTarget(file, project) {
 	}
 }
 
+async function getProjectCommand(rootPath) {
+	try {
+		const manifest = await Executor.execute(
+			`cd ${quoteRunShellArgument(rootPath)} && cat package.json 2>/dev/null || true`,
+			true,
+		);
+		if (typeof manifest !== "string" || !manifest.trim().startsWith("{")) return null;
+		const packageJson = JSON.parse(manifest);
+		const scripts = packageJson.scripts || {};
+		if (scripts.dev) return "npm run dev";
+		if (scripts.start) return "npm start";
+		if (packageJson.main) return `node ${quoteRunShellArgument(packageJson.main)}`;
+		return null;
+	} catch (_) {
+		return null;
+	}
+}
+
 async function runActiveFile() {
 	const manager = editorManager;
 	if (activeSession) await activeSession.stop();
@@ -170,7 +188,9 @@ async function runActiveFile() {
 	const target = await resolveTarget(file, project);
 	currentWorkingDirectory = target.cwd;
 	const suggested = getSuggestedRunCommand(target.filePath);
-	const command = (settings.customCommand ? settings.command : commandInput.value.trim() && commandInput.dataset.custom === "true" ? commandInput.value : suggested || "").trim();
+	const projectCommand = await getProjectCommand(target.cwd);
+	const automaticCommand = projectCommand || suggested;
+	const command = (settings.customCommand ? settings.command : commandInput.value.trim() && commandInput.dataset.custom === "true" ? commandInput.value : automaticCommand || "").trim();
 	let cwd = (cwdInput.value || settings.workingDirectory || target.cwd).trim();
 	if (target.staged && cwd.includes("/.acode-runner/")) cwd = target.cwd;
 	cwdInput.value = cwd;
