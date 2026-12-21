@@ -57,6 +57,13 @@ const api = {
 	) {
 		exec(onSuccess, onFail, "get path", [uri, filename]);
 	},
+	getTerminalPath(
+		uri: string,
+		onSuccess: (path: string) => void,
+		onFail: (err: any) => void,
+	) {
+		exec(onSuccess, onFail, "get terminal path", [uri]);
+	},
 	getStorageAccessPermission(
 		uuid: string,
 		onSuccess: (url: string) => void,
