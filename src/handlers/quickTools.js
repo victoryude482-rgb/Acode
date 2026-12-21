@@ -27,10 +27,10 @@ import quickTools from "components/quickTools";
 import actionStack from "lib/actionStack";
 import platform from "lib/platform";
 import quickToolsAdapters from "lib/quickToolsAdapter";
+import showRunPanel from "lib/runPanel";
 import searchHistory from "lib/searchHistory";
 import appSettings from "lib/settings";
 import searchSettings from "settings/searchSettings";
-import showRunPanel from "lib/runPanel";
 import KeyboardEvent from "utils/keyboardEvent";
 import {
 	clearModifierState,
