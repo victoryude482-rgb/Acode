@@ -249,31 +249,31 @@ function createSession() {
 			const stageForRun = activeStage;
 			setStatus("Starting…");
 			id = await Executor.start(
-					command,
-					(type, data) => {
-					if (type === "exit") {
-					setStatus(data === "0" ? "Finished" : `Exited (${data})`);
-					id = null;
-					if (stageForRun) {
-						externalFs.syncTerminalStage(stageForRun.id)
-							.then(() => externalFs.discardTerminalStage(stageForRun.id))
-							.then(() => {
-								if (activeStage?.id === stageForRun.id) activeStage = null;
-								appendOutput(
-								"stdout",
-								"\nSAF project changes synchronized.\n",
-							);
-							})
-							.catch((error) => {
-								appendOutput(
-									"stderr",
-									`\n[Sync] ${error?.message || error}\n`,
+				command,
+				(type, data) => {
+						if (type === "exit") {
+						setStatus(data === "0" ? "Finished" : `Exited (${data})`);
+						id = null;
+						if (stageForRun) {
+							externalFs.syncTerminalStage(stageForRun.id)
+								.then(() => externalFs.discardTerminalStage(stageForRun.id))
+								.then(() => {
+									if (activeStage?.id === stageForRun.id) activeStage = null;
+									appendOutput(
+									"stdout",
+									"\nSAF project changes synchronized.\n",
 								);
-								setStatus("Sync failed");
-							});
-					}
-					} else appendOutput(type, data);
-			},
+								})
+								.catch((error) => {
+									appendOutput(
+										"stderr",
+										`\n[Sync] ${error?.message || error}\n`,
+									);
+									setStatus("Sync failed");
+								});
+						}
+						} else appendOutput(type, data);
+				},
 				options.alpine,
 			);
 			setStatus("Running");
