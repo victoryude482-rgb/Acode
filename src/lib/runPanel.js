@@ -251,18 +251,19 @@ function createSession() {
 			id = await Executor.start(
 				command,
 				(type, data) => {
-						if (type === "exit") {
+					if (type === "exit") {
 						setStatus(data === "0" ? "Finished" : `Exited (${data})`);
 						id = null;
 						if (stageForRun) {
-							externalFs.syncTerminalStage(stageForRun.id)
+							externalFs
+								.syncTerminalStage(stageForRun.id)
 								.then(() => externalFs.discardTerminalStage(stageForRun.id))
 								.then(() => {
 									if (activeStage?.id === stageForRun.id) activeStage = null;
 									appendOutput(
-									"stdout",
-									"\nSAF project changes synchronized.\n",
-								);
+										"stdout",
+										"\nSAF project changes synchronized.\n",
+									);
 								})
 								.catch((error) => {
 									appendOutput(
@@ -272,7 +273,7 @@ function createSession() {
 									setStatus("Sync failed");
 								});
 						}
-						} else appendOutput(type, data);
+					} else appendOutput(type, data);
 				},
 				options.alpine,
 			);
