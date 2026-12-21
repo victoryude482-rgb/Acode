@@ -5,6 +5,9 @@ import { Storage } from "happy-dom";
 if (typeof globalThis.Bridge === "undefined") {
 	globalThis.Bridge = { exec() {} };
 }
+if (typeof window !== "undefined" && typeof window.Bridge === "undefined") {
+	window.Bridge = globalThis.Bridge;
+}
 
 // Node 25+ defines localStorage/sessionStorage globally but leaves them
 // undefined without --localstorage-file, which stops Vitest from installing
