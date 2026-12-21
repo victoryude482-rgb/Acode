@@ -18,7 +18,7 @@ function acodeHtmlTagJsx() {
     async transform(code, id) {
       const filename = id.split("?")[0];
       if (!filename.startsWith(srcDir + path.sep)) return null;
-      if (!/\\.(?:m?js|tsx?)$/.test(filename)) return null;
+      if (!/\.(?:m?js|tsx?)$/.test(filename)) return null;
 
       // Native bridge/platform TypeScript is deliberately plain TypeScript,
       // matching the native/platforms rule in rspack.config.js.
