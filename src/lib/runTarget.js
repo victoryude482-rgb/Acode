@@ -35,7 +35,10 @@ export function resolveDirectTerminalPath(uri) {
 		throw new TypeError("The active file does not have a valid URI.");
 	}
 
-	if (parsed.protocol !== "file:" || (parsed.hostname && parsed.hostname !== "localhost")) {
+	if (
+		parsed.protocol !== "file:" ||
+		(parsed.hostname && parsed.hostname !== "localhost")
+	) {
 		throw Object.assign(
 			new Error(
 				"This file is stored through Android's document provider. Direct terminal access is unavailable until the shared SAF bridge is enabled.",
@@ -52,7 +55,9 @@ export function resolveDirectTerminalPath(uri) {
 	}
 
 	if (!path.startsWith("/") || path.includes("\0")) {
-		throw new TypeError("The active file URI does not contain a usable absolute path.");
+		throw new TypeError(
+			"The active file URI does not contain a usable absolute path.",
+		);
 	}
 
 	return path;
@@ -79,8 +84,14 @@ export async function resolveTerminalPath(uri) {
 
 	try {
 		const path = await externalFs.getTerminalPath(uri);
-		if (typeof path !== "string" || !path.startsWith("/") || path.includes("\0")) {
-			throw new Error("Android did not return a usable shared filesystem path.");
+		if (
+			typeof path !== "string" ||
+			!path.startsWith("/") ||
+			path.includes("\0")
+		) {
+			throw new Error(
+				"Android did not return a usable shared filesystem path.",
+			);
 		}
 		return path;
 	} catch (error) {
