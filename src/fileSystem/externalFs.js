@@ -104,6 +104,12 @@ const externalFs = {
 		});
 	},
 
+	getTerminalPath(uri) {
+		return new Promise((resolve, reject) => {
+			sdcard.getTerminalPath(uri, resolve, reject);
+		});
+	},
+
 	async stats(uri) {
 		const storageList = helpers.parseJSON(localStorage.getItem("storageList"));
 
