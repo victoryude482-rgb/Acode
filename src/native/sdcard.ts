@@ -64,6 +64,28 @@ const api = {
 	) {
 		exec(onSuccess, onFail, "get terminal path", [uri]);
 	},
+	stageTerminalWorkspace(
+		rootUri: string,
+		fileUri: string,
+		onSuccess: (result: { id: string; rootPath: string; filePath: string }) => void,
+		onFail: (err: any) => void,
+	) {
+		exec(onSuccess, onFail, "stage terminal workspace", [rootUri, fileUri]);
+	},
+	syncTerminalWorkspace(
+		id: string,
+		onSuccess: (result: string) => void,
+		onFail: (err: any) => void,
+	) {
+		exec(onSuccess, onFail, "sync terminal workspace", [id]);
+	},
+	discardTerminalWorkspace(
+		id: string,
+		onSuccess: (result: string) => void,
+		onFail: (err: any) => void,
+	) {
+		exec(onSuccess, onFail, "discard terminal workspace", [id]);
+	},
 	getStorageAccessPermission(
 		uuid: string,
 		onSuccess: (url: string) => void,
