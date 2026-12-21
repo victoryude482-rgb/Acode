@@ -67,11 +67,13 @@ public class SDcard extends Service {
     final DocumentFile sourceRoot;
     final DocumentFile sourceFile;
     final File stagedRoot;
+    final File stagedFile;
     final boolean singleFile;
-    TerminalStage(DocumentFile sourceRoot, DocumentFile sourceFile, File stagedRoot, boolean singleFile) {
+    TerminalStage(DocumentFile sourceRoot, DocumentFile sourceFile, File stagedRoot, File stagedFile, boolean singleFile) {
       this.sourceRoot = sourceRoot;
       this.sourceFile = sourceFile;
       this.stagedRoot = stagedRoot;
+      this.stagedFile = stagedFile;
       this.singleFile = singleFile;
     }
   }
@@ -1260,7 +1262,7 @@ public class SDcard extends Service {
         deleteRecursively(stagedRoot);
         throw new IOException("The active file could not be staged.");
       }
-      terminalStages.put(id, new TerminalStage(sourceRoot, sourceFile, stagedRoot, singleFile));
+      terminalStages.put(id, new TerminalStage(sourceRoot, sourceFile, stagedRoot, activeFile, singleFile));
       JSONObject result = new JSONObject();
       result.put("id", id);
       result.put("rootPath", stagedRoot.getAbsolutePath());
@@ -1332,8 +1334,10 @@ public class SDcard extends Service {
     try {
       File[] children = stage.stagedRoot.listFiles();
       if (stage.singleFile) {
-        if (children == null || children.length == 0) throw new IOException("The staged document is missing.");
-        copyFileToDocumentFile(children[0], stage.sourceFile);
+        if (!stage.stagedFile.isFile()) {
+          throw new IOException("The staged document is missing.");
+        }
+        copyFileToDocumentFile(stage.stagedFile, stage.sourceFile);
       } else if (children != null) {
         for (File child : children) copyFileToDocumentTree(child, stage.sourceRoot);
       }
