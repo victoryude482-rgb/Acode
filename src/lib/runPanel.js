@@ -96,6 +96,7 @@ function createPanel() {
 	commandInput.addEventListener("input", () => { commandInput.dataset.custom = "true"; });
 	cwdInput?.addEventListener?.("input", () => { cwdInput.dataset.changed = "true"; });
 	cwdInput = panel.querySelector(".acode-run-cwd-input");
+	cwdInput.addEventListener("input", () => { cwdInput.dataset.changed = "true"; });
 	panel.addEventListener("click", async (event) => {
 		const action = event.target.closest("[data-run]")?.dataset.run;
 		if (!action) return;
