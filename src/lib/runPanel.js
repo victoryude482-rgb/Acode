@@ -6,6 +6,7 @@ import { resolveTerminalPath, getSuggestedRunCommand, quoteRunShellArgument } fr
 let panel;
 let output;
 let commandInput;
+let cwdInput;
 let status;
 let activeSession = null;
 let activeStage = null;
@@ -35,7 +36,11 @@ function saveSettings() {
 	const previous = loadSettings(currentProjectKey);
 	localStorage.setItem(
 		SETTINGS_PREFIX + currentProjectKey,
-		JSON.stringify({ ...previous, command: commandInput.value.trim() }),
+		JSON.stringify({
+			...previous,
+			command: commandInput.value.trim(),
+			workingDirectory: cwdInput.value.trim(),
+		}),
 	);
 }
 
@@ -66,13 +71,15 @@ function createPanel() {
 			<button type="button" data-run="close" aria-label="Close run panel">×</button>
 		</div>
 		<div class="acode-run-command">
-			<label>Command</label><input type="text" spellcheck="false" autocapitalize="off" autocomplete="off" />
+			<label>Command</label><input class="acode-run-command-input" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" />
+			<label>Working directory</label><input class="acode-run-cwd-input" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" />
 			<button type="button" data-run="save">Save</button>
 		</div>
 		<pre class="acode-run-output" aria-live="polite"></pre>`;
 	output = panel.querySelector(".acode-run-output");
 	status = panel.querySelector(".acode-run-status");
-	commandInput = panel.querySelector("input");
+	commandInput = panel.querySelector(".acode-run-command-input");
+	cwdInput = panel.querySelector(".acode-run-cwd-input");
 	panel.addEventListener("click", async (event) => {
 		const action = event.target.closest("[data-run]")?.dataset.run;
 		if (!action) return;
@@ -105,7 +112,7 @@ function createPanel() {
 }
 
 function mountPanel() {
-	const manager = globalThis.editorManager;
+	const manager = editorManager;
 	const pane = manager?.activePane;
 	if (!pane?.content) throw new Error("The active editor pane is not available.");
 	const target = createPanel();
@@ -114,15 +121,23 @@ function mountPanel() {
 }
 
 async function resolveTarget(file, project) {
-	const directFilePath = await resolveTerminalPath(file.uri);
-	let cwd = project.rootUri
-		? await resolveTerminalPath(project.rootUri)
-		: directFilePath.slice(0, directFilePath.lastIndexOf("/")) || "/";
-	return { filePath: directFilePath, cwd };
+	try {
+		const directFilePath = await resolveTerminalPath(file.uri);
+		const cwd = project.rootUri
+			? await resolveTerminalPath(project.rootUri)
+			: directFilePath.slice(0, directFilePath.lastIndexOf("/")) || "/";
+		return { filePath: directFilePath, cwd, staged: false };
+	} catch (error) {
+		if (error?.code !== "RUN_PATH_NOT_DIRECTLY_ACCESSIBLE" || !project.rootUri) throw error;
+		const staged = await externalFs.stageTerminalWorkspace(project.rootUri, file.uri);
+		activeStage = staged;
+		appendOutput("stdout", "[Run] SAF project staged into terminal-visible storage. Changes will be synchronized back when the process exits or when you tap Sync files.\\n");
+		return { filePath: staged.filePath, cwd: staged.rootPath, staged: true };
+	}
 }
 
 async function runActiveFile() {
-	const manager = globalThis.editorManager;
+	const manager = editorManager;
 	const file = manager?.activeFile;
 	if (!file || file.type !== "editor" || !file.uri) {
 		throw new Error("Open a saved source file before running it.");
@@ -137,6 +152,8 @@ async function runActiveFile() {
 	currentWorkingDirectory = target.cwd;
 	const suggested = getSuggestedRunCommand(target.filePath);
 	const command = (settings.command || commandInput.value || suggested || "").trim();
+	const cwd = (settings.workingDirectory || cwdInput.value || target.cwd).trim();
+	cwdInput.value = cwd;
 	if (!command) {
 		commandInput.value = "";
 		throw new Error("No automatic command is available for this file. Enter a command and save it.");
@@ -144,7 +161,7 @@ async function runActiveFile() {
 	commandInput.value = settings.command || command;
 	saveSettings();
 
-	const fullCommand = `cd ${quoteRunShellArgument(target.cwd)} && ${command}`;
+	const fullCommand = `cd ${quoteRunShellArgument(cwd)} && ${command}`;
 	lastCommand = fullCommand;
 	activeSession ||= createSession();
 	await activeSession.run(fullCommand, { alpine: true });
@@ -196,12 +213,13 @@ async function syncStage() {
 
 export function showRunPanel() {
 	mountPanel();
-	const file = globalThis.editorManager?.activeFile;
+	const file = editorManager?.activeFile;
 	if (!file || file.type !== "editor") throw new Error("Select a source file first.");
 	const project = projectFor(file);
 	currentProjectKey = project.key;
 	const saved = loadSettings(project.key);
 	commandInput.value = saved.command || "";
+	cwdInput.value = saved.workingDirectory || "";
 	setStatus("Ready");
 	if (!commandInput.value && file.uri) {
 		resolveTerminalPath(file.uri)
