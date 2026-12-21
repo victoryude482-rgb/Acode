@@ -16,9 +16,20 @@ let lastCommand = null;
 
 const SETTINGS_PREFIX = "acode.editorRun.project.";
 
+function getSafTreeRoot(uri) {
+	try {
+		const parsed = new URL(uri);
+		if (parsed.protocol !== "content:") return null;
+		const match = parsed.pathname.match(/\\/tree\\/([^/]+)/);
+		return match ? `${parsed.protocol}//${parsed.host}/tree/${match[1]}` : null;
+	} catch (_) {
+		return null;
+	}
+}
+
 function projectFor(file) {
 	const folder = openFolder.find(file.uri);
-	const rootUri = folder?.url || null;
+	const rootUri = folder?.url || getSafTreeRoot(file.uri);
 	const key = rootUri || file.location || file.uri;
 	return { folder, rootUri, key };
 }
