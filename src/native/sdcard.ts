@@ -67,7 +67,11 @@ const api = {
 	stageTerminalWorkspace(
 		rootUri: string,
 		fileUri: string,
-		onSuccess: (result: { id: string; rootPath: string; filePath: string }) => void,
+		onSuccess: (result: {
+			id: string;
+			rootPath: string;
+			filePath: string;
+		}) => void,
 		onFail: (err: any) => void,
 	) {
 		exec(onSuccess, onFail, "stage terminal workspace", [rootUri, fileUri]);
