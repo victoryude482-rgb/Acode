@@ -6,6 +6,7 @@ export default [
 	item("redo", "redo", "command", "redo"),
 	item("search", "search", "search"),
 	item("save", "save", "command", "saveFile", undefined, false),
+	item("run", "play_arrow", "run", "run", "run", false),
 	item("esc-key", "letters", "key", 27, "esc"),
 	item("curlybracket", "letters", "insert", "{", "{"),
 	item("curlybracket", "letters", "insert", "}", "}"),
