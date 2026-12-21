@@ -110,6 +110,24 @@ const externalFs = {
 		});
 	},
 
+	stageTerminalWorkspace(rootUri, fileUri) {
+		return new Promise((resolve, reject) => {
+			sdcard.stageTerminalWorkspace(rootUri, fileUri, resolve, reject);
+		});
+	},
+
+	syncTerminalStage(id) {
+		return new Promise((resolve, reject) => {
+			sdcard.syncTerminalWorkspace(id, resolve, reject);
+		});
+	},
+
+	discardTerminalStage(id) {
+		return new Promise((resolve, reject) => {
+			sdcard.discardTerminalWorkspace(id, resolve, reject);
+		});
+	},
+
 	async stats(uri) {
 		const storageList = helpers.parseJSON(localStorage.getItem("storageList"));
 
