@@ -1212,6 +1212,7 @@ public class SDcard extends Service {
     try {
       Uri root = Uri.parse(rootUri);
       Uri active = Uri.parse(fileUri);
+      if (!"content".equals(active.getScheme())) throw new IOException("Only Android SAF documents can use the synchronized staging bridge.");
       boolean treeMode = DocumentsContract.isTreeUri(root) &&
         root.getAuthority().equals(active.getAuthority());
       DocumentFile sourceRoot = null;
