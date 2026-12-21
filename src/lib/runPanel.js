@@ -146,7 +146,7 @@ async function resolveTarget(file, project) {
 		return { filePath: directFilePath, cwd, staged: false };
 	} catch (error) {
 		if (error?.code !== "RUN_PATH_NOT_DIRECTLY_ACCESSIBLE" || !project.rootUri) throw error;
-		const staged = await externalFs.stageTerminalWorkspace(project.rootUri, file.uri);
+		const staged = await externalFs.stageTerminalWorkspace(project.rootUri || file.uri, file.uri);
 		activeStage = staged;
 		appendOutput("stdout", "[Run] SAF project staged into terminal-visible storage. Changes will be synchronized back when the process exits or when you tap Sync files.\\n");
 		return { filePath: staged.filePath, cwd: staged.rootPath, staged: true };
@@ -230,9 +230,7 @@ async function stopRun() {
 
 async function restartRun() {
 	if (!lastCommand) throw new Error("There is no previous run to restart.");
-	mountPanel();
-	output.textContent = "";
-	await activeSession.run(lastCommand, { alpine: true });
+	await runActiveFile();
 }
 
 async function syncStage({ discard = false } = {}) {
