@@ -1,15 +1,21 @@
-// The native bundle is initialized before the editor loads.
-const bridge = globalThis.Bridge;
-const nativeExec = bridge.exec;
+// Resolve the native bridge only when a plugin operation actually needs it.
+function getNativeBridge() {
+	const bridge = globalThis.Bridge;
+	if (!bridge || typeof bridge.exec !== "function") {
+		throw new Error("Native bridge is unavailable.");
+	}
+	return bridge;
+}
 
 const exec = (resolve, reject, action, args) =>
-	nativeExec(resolve, reject, "Tee", action, args);
+	getNativeBridge().exec(resolve, reject, "Tee", action, args);
 
 let bridgeHardened = false;
 
 function hardenBridge() {
 	if (bridgeHardened) return;
 	bridgeHardened = true;
+	const bridge = getNativeBridge();
 
 	for (const prop of [
 		"exec",
@@ -109,7 +115,7 @@ class TrustedSession {
 
 		if (!this.#sessionPromise) {
 			this.#sessionPromise = new Promise((resolve) => {
-				nativeExec(
+				getNativeBridge().exec(
 					(session) => {
 						this.#session = session;
 						resolve(true);
@@ -136,7 +142,7 @@ class TrustedSession {
 
 			//requesting a token with our session since we are in a privileged context
 			const uuid = await new Promise((resolve, reject) => {
-				nativeExec(resolve, reject, "Tee", "requestToken", [
+				getNativeBridge().exec(resolve, reject, "Tee", "requestToken", [
 					this.#session,
 					pluginId,
 					pluginJson,
