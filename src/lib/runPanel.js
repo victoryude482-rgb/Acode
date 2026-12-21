@@ -1,0 +1,215 @@
+import Executor from "native/terminal/Executor";
+import externalFs from "fileSystem/externalFs";
+import openFolder from "lib/openFolder";
+import { resolveTerminalPath, getSuggestedRunCommand, quoteRunShellArgument } from "./runTarget";
+
+let panel;
+let output;
+let commandInput;
+let status;
+let activeSession = null;
+let activeStage = null;
+let currentProjectKey = null;
+let currentWorkingDirectory = null;
+let lastCommand = null;
+
+const SETTINGS_PREFIX = "acode.editorRun.project.";
+
+function projectFor(file) {
+	const folder = openFolder.find(file.uri);
+	const rootUri = folder?.url || null;
+	const key = rootUri || file.location || file.uri;
+	return { folder, rootUri, key };
+}
+
+function loadSettings(key) {
+	try {
+		return JSON.parse(localStorage.getItem(SETTINGS_PREFIX + key) || "{}");
+	} catch (_) {
+		return {};
+	}
+}
+
+function saveSettings() {
+	if (!currentProjectKey || !commandInput) return;
+	const previous = loadSettings(currentProjectKey);
+	localStorage.setItem(
+		SETTINGS_PREFIX + currentProjectKey,
+		JSON.stringify({ ...previous, command: commandInput.value.trim() }),
+	);
+}
+
+function appendOutput(type, data) {
+	if (!output) return;
+	const line = document.createElement("span");
+	line.className = "run-output-" + (type === "stderr" ? "error" : type);
+	line.textContent = String(data);
+	output.append(line);
+	output.scrollTop = output.scrollHeight;
+}
+
+function setStatus(value) {
+	if (status) status.textContent = value;
+}
+
+function createPanel() {
+	if (panel) return panel;
+	panel = document.createElement("section");
+	panel.className = "acode-run-panel";
+	panel.innerHTML = `
+		<div class="acode-run-toolbar">
+			<strong>Run output</strong><span class="acode-run-status">Ready</span>
+			<button type="button" data-run="run">Run</button>
+			<button type="button" data-run="stop">Stop</button>
+			<button type="button" data-run="restart">Restart</button>
+			<button type="button" data-run="sync">Sync files</button>
+			<button type="button" data-run="close" aria-label="Close run panel">×</button>
+		</div>
+		<div class="acode-run-command">
+			<label>Command</label><input type="text" spellcheck="false" autocapitalize="off" autocomplete="off" />
+			<button type="button" data-run="save">Save</button>
+		</div>
+		<pre class="acode-run-output" aria-live="polite"></pre>`;
+	output = panel.querySelector(".acode-run-output");
+	status = panel.querySelector(".acode-run-status");
+	commandInput = panel.querySelector("input");
+	panel.addEventListener("click", async (event) => {
+		const action = event.target.closest("[data-run]")?.dataset.run;
+		if (!action) return;
+		try {
+			if (action === "run") await runActiveFile();
+			if (action === "stop") await stopRun();
+			if (action === "restart") await restartRun();
+			if (action === "sync") await syncStage();
+			if (action === "save") saveSettings();
+			if (action === "close") panel.hidden = true;
+		} catch (error) {
+			appendOutput("stderr", `\n[Run] ${error?.message || error}\n`);
+			setStatus("Error");
+		}
+	});
+	const style = document.createElement("style");
+	style.textContent = `
+		.acode-run-panel{display:flex;flex-direction:column;min-height:180px;max-height:42vh;background:var(--secondary-color,var(--background-color));border-top:1px solid var(--border-color);color:var(--primary-text-color);font:13px system-ui;overflow:hidden}
+		.acode-run-panel[hidden]{display:none}
+		.acode-run-toolbar,.acode-run-command{display:flex;align-items:center;gap:8px;padding:8px;flex-wrap:wrap}
+		.acode-run-toolbar strong{margin-right:auto}
+		.acode-run-status{opacity:.7}
+		.acode-run-panel button{background:var(--button-background,var(--surface-color));color:inherit;border:1px solid var(--border-color);border-radius:5px;padding:5px 9px}
+		.acode-run-command input{flex:1;min-width:120px;background:var(--background-color);color:inherit;border:1px solid var(--border-color);padding:7px;border-radius:5px}
+		.acode-run-output{margin:0;padding:10px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;flex:1;background:#101114;color:#d8dee9;font:12px/1.5 monospace}
+		.run-output-stderr,.run-output-error{color:#ff8b8b}
+	`;
+	document.head.append(style);
+	return panel;
+}
+
+function mountPanel() {
+	const manager = globalThis.editorManager;
+	const pane = manager?.activePane;
+	if (!pane?.content) throw new Error("The active editor pane is not available.");
+	const target = createPanel();
+	if (target.parentElement !== pane.content) pane.content.append(target);
+	target.hidden = false;
+}
+
+async function resolveTarget(file, project) {
+	const directFilePath = await resolveTerminalPath(file.uri);
+	let cwd = project.rootUri
+		? await resolveTerminalPath(project.rootUri)
+		: directFilePath.slice(0, directFilePath.lastIndexOf("/")) || "/";
+	return { filePath: directFilePath, cwd };
+}
+
+async function runActiveFile() {
+	const manager = globalThis.editorManager;
+	const file = manager?.activeFile;
+	if (!file || file.type !== "editor" || !file.uri) {
+		throw new Error("Open a saved source file before running it.");
+	}
+	mountPanel();
+	output.textContent = "";
+	await file.save();
+	const project = projectFor(file);
+	currentProjectKey = project.key;
+	const settings = loadSettings(project.key);
+	const target = await resolveTarget(file, project);
+	currentWorkingDirectory = target.cwd;
+	const suggested = getSuggestedRunCommand(target.filePath);
+	const command = (settings.command || commandInput.value || suggested || "").trim();
+	if (!command) {
+		commandInput.value = "";
+		throw new Error("No automatic command is available for this file. Enter a command and save it.");
+	}
+	commandInput.value = settings.command || command;
+	saveSettings();
+
+	const fullCommand = `cd ${quoteRunShellArgument(target.cwd)} && ${command}`;
+	lastCommand = fullCommand;
+	activeSession ||= createSession();
+	await activeSession.run(fullCommand, { alpine: true });
+}
+
+function createSession() {
+	let id = null;
+	return {
+		async run(command, options) {
+			await this.stop();
+			setStatus("Starting…");
+			id = await Executor.start(command, (type, data) => {
+				if (type === "exit") {
+					setStatus(data === "0" ? "Finished" : `Exited (${data})`);
+					id = null;
+				} else appendOutput(type, data);
+			}, options.alpine);
+			setStatus("Running");
+		},
+		async stop() {
+			if (!id) return;
+			const processId = id;
+			id = null;
+			await Executor.stop(processId);
+			setStatus("Stopped");
+		},
+	};
+}
+
+async function stopRun() {
+	await activeSession?.stop();
+}
+
+async function restartRun() {
+	if (!lastCommand) throw new Error("There is no previous run to restart.");
+	mountPanel();
+	output.textContent = "";
+	await activeSession.run(lastCommand, { alpine: true });
+}
+
+async function syncStage() {
+	if (!activeStage) {
+		appendOutput("stdout", "\nNo staged SAF workspace needs syncing.\n");
+		return;
+	}
+	await externalFs.syncTerminalStage(activeStage.id);
+	appendOutput("stdout", "\nSAF project changes synchronized.\n");
+}
+
+export function showRunPanel() {
+	mountPanel();
+	const file = globalThis.editorManager?.activeFile;
+	if (!file || file.type !== "editor") throw new Error("Select a source file first.");
+	const project = projectFor(file);
+	currentProjectKey = project.key;
+	const saved = loadSettings(project.key);
+	commandInput.value = saved.command || "";
+	setStatus("Ready");
+	if (!commandInput.value && file.uri) {
+		resolveTerminalPath(file.uri)
+			.then((path) => {
+				if (!commandInput.value) commandInput.value = getSuggestedRunCommand(path) || "";
+			})
+			.catch(() => {});
+	}
+}
+
+export default showRunPanel;
