@@ -138,6 +138,7 @@ async function resolveTarget(file, project) {
 
 async function runActiveFile() {
 	const manager = editorManager;
+	activeStage = null;
 	const file = manager?.activeFile;
 	if (!file || file.type !== "editor" || !file.uri) {
 		throw new Error("Open a saved source file before running it.");
@@ -177,6 +178,12 @@ function createSession() {
 				if (type === "exit") {
 					setStatus(data === "0" ? "Finished" : `Exited (${data})`);
 					id = null;
+					if (activeStage) {
+						syncStage({ discard: true }).catch((error) => {
+							appendOutput("stderr", `\\n[Sync] ${error?.message || error}\\n`);
+							setStatus("Sync failed");
+						});
+					}
 				} else appendOutput(type, data);
 			}, options.alpine);
 			setStatus("Running");
@@ -202,7 +209,7 @@ async function restartRun() {
 	await activeSession.run(lastCommand, { alpine: true });
 }
 
-async function syncStage() {
+async function syncStage({ discard = false } = {}) {
 	if (!activeStage) {
 		appendOutput("stdout", "\nNo staged SAF workspace needs syncing.\n");
 		return;
