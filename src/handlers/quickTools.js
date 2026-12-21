@@ -30,6 +30,7 @@ import quickToolsAdapters from "lib/quickToolsAdapter";
 import searchHistory from "lib/searchHistory";
 import appSettings from "lib/settings";
 import searchSettings from "settings/searchSettings";
+import showRunPanel from "lib/runPanel";
 import KeyboardEvent from "utils/keyboardEvent";
 import {
 	clearModifierState,
@@ -466,6 +467,10 @@ export default function actions(action, value) {
 	}
 
 	switch (action) {
+		case "run":
+			showRunPanel();
+			return true;
+
 		case "insert":
 			return insertText(value);
 

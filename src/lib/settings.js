@@ -200,7 +200,7 @@ class Settings {
 			touchMoveThreshold: Math.round((1 / devicePixelRatio) * 10) / 20,
 			quicktoolsItems: [
 				2, 1, 5, 3, 4, 18, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0, 33, 21, 20,
-				16, 19, 17, 23, 24, 25, 26, 27, 28, 29, 30, 31,
+				16, 19, 17, 23, 24, 25, 26, 27, 28, 29, 30, 34,
 			],
 			excludeFolders: this.#excludeFolders,
 			useFileOperationExclusions: true,
@@ -278,8 +278,19 @@ class Settings {
 				}
 			});
 
+			// Replace the last default/custom slot with Run so the action fits
+			// the existing two-row toolbar without increasing its capacity.
+			let addedRunAction = false;
+			if (Array.isArray(settings.quicktoolsItems) && !settings.quicktoolsItems.includes(34)) {
+				settings.quicktoolsItems = [...settings.quicktoolsItems];
+				if (settings.quicktoolsItems.length >= 32) settings.quicktoolsItems[31] = 34;
+				else settings.quicktoolsItems.push(34);
+				addedRunAction = true;
+			}
+
 			this.value = structuredClone(settings);
 			this.#oldSettings = structuredClone(settings);
+			if (addedRunAction) await this.#save();
 			try {
 				themes.update(ThemeBuilder.fromJSON(this.value.customTheme));
 			} catch (error) {
