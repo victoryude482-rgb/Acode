@@ -1245,12 +1245,20 @@ public class SDcard extends Service {
     }
   }
 
+  private boolean shouldSkipTerminalStageEntry(String name) {
+    String lower = name.toLowerCase(java.util.Locale.ROOT);
+    return lower.equals(".git") || lower.equals("node_modules") || lower.equals("vendor") ||
+      lower.equals(".gradle") || lower.equals("build") || lower.equals("dist") ||
+      lower.equals("target") || lower.equals("out") || lower.equals("coverage") ||
+      lower.equals("__pycache__") || lower.equals(".venv") || lower.equals("venv");
+  }
+
   private void copyDocumentTreeToFile(DocumentFile source, File target) throws IOException {
     if (source.isDirectory()) {
       if (!target.exists() && !target.mkdirs()) throw new IOException("Unable to create staged folder: " + target);
       for (DocumentFile child : source.listFiles()) {
         String name = child.getName();
-        if (name == null || name.contains("/") || name.equals(".") || name.equals("..")) continue;
+        if (name == null || name.contains("/") || name.equals(".") || name.equals("..") || shouldSkipTerminalStageEntry(name)) continue;
         copyDocumentTreeToFile(child, new File(target, name));
       }
       return;
