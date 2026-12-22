@@ -15,6 +15,17 @@ on:
       - "package-lock.json"
       - "vitest.config.js"
       - "ads.json"
+  pull_request:
+    paths:
+      - ".github/workflows/build-android-apk.yml"
+      - "src/**"
+      - "tests/**"
+      - "vitest.config.js"
+      - "platforms/android/**"
+      - "dev/**"
+      - "package.json"
+      - "package-lock.json"
+      - "ads.json"
   workflow_dispatch:
 
 permissions:
