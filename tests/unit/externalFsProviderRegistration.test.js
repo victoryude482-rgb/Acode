@@ -10,7 +10,6 @@ beforeAll(async () => {
 	const browserWindow = new Window();
 	globalThis.window = browserWindow;
 	globalThis.document = browserWindow.document;
-	globalThis.navigator = browserWindow.navigator;
 
 	({ default: fsOperation, hasProvider } = await import("fileSystem"));
 });
