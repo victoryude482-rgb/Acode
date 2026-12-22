@@ -15,6 +15,17 @@ on:
       - "package-lock.json"
       - "vitest.config.js"
       - "ads.json"
+  pull_request:
+    paths:
+      - ".github/workflows/build-android-apk.yml"
+      - "src/**"
+      - "tests/**"
+      - "vitest.config.js"
+      - "platforms/android/**"
+      - "dev/**"
+      - "package.json"
+      - "package-lock.json"
+      - "ads.json"
   workflow_dispatch:
 
 permissions:
@@ -52,15 +63,10 @@ jobs:
         with:
           packages: platform-tools
 
+      # The Android native-tests workflow already uses this API platform
+      # successfully. Keep compileSdk/targetSdk at 37 to satisfy AAR metadata.
       - name: Install Android SDK components
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
-
-      - name: Align CI build with installed Android SDK
-        run: |
-          sed -i \
-            -e "s/compileSdk = 37/compileSdk = 36/" \
-            -e "s/targetSdk = 37/targetSdk = 36/" \
-            platforms/android/app/build.gradle.kts
+        run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
 
       - name: Install JavaScript dependencies
         run: npm ci --no-audit --no-fund
