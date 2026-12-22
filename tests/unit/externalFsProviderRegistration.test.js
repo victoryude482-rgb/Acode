@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
 import externalFs from "fileSystem/externalFs";
+import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
 it("recognizes Android document-provider URLs", () => {
