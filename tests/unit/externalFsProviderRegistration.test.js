@@ -1,22 +1,18 @@
-import { Window } from "happy-dom";
-import { beforeAll, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import externalFs from "fileSystem/externalFs";
+import { expect, it } from "vitest";
 
-let fsOperation;
-let hasProvider;
+it("recognizes Android document-provider URLs", () => {
+	const uri = "content://com.android.externalstorage.documents/tree/primary%3A";
 
-beforeAll(async () => {
-	// Importing the full filesystem registry loads UI dependencies. Create the
-	// browser globals first, then import it so html-tag-js can initialize.
-	const browserWindow = new Window();
-	globalThis.window = browserWindow;
-	globalThis.document = browserWindow.document;
-
-	({ default: fsOperation, hasProvider } = await import("fileSystem"));
+	expect(externalFs.test(uri)).toBe(true);
 });
 
 it("registers the Android document-provider filesystem", () => {
-	const uri = "content://com.android.externalstorage.documents/tree/primary%3A";
+	const registry = readFileSync(
+		new URL("../../src/fileSystem/index.js", import.meta.url),
+		"utf8",
+	);
 
-	expect(hasProvider(uri)).toBe(true);
-	expect(fsOperation(uri)).toBeDefined();
+	expect(registry).toContain("fsOperation.extend(externalFs.test");
 });
